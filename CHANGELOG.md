@@ -1,5 +1,7 @@
 # Changelog
 
+[![commits since latest release](https://img.shields.io/github/commits-since/imazen/enough/latest?style=flat-square)](https://github.com/imazen/enough/releases)
+
 ## [Unreleased]
 
 ### QUEUED BREAKING CHANGES
