@@ -35,7 +35,7 @@ use enough::StopReason;
 use std::collections::HashMap;
 use std::fmt;
 use std::panic::Location;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Gap above which a poll interval is flagged: a cancel request could wait
@@ -218,6 +218,8 @@ impl MeterState {
 /// interval since the previous poll, and call site — into shared state, then
 /// delegates to the wrapped stop. Cloning the meter shares the same recording
 /// state, so a meter cloned into worker threads produces one unified report.
+/// If a panic interrupts a statistics update, the next access starts a fresh
+/// recording.
 ///
 /// Each poll reads the clock once and updates the shared state under a
 /// mutex: about 300 instructions on x86-64, half of them the clock read.
@@ -268,11 +270,8 @@ impl<S> PollMeter<S> {
     }
 
     /// Snapshot the recorded statistics.
-    ///
-    /// # Panics
-    /// If the internal mutex was poisoned by a panic during a poll.
     pub fn report(&self) -> PollReport {
-        let s = self.state.lock().expect("PollMeter mutex poisoned");
+        let s = self.lock_state();
         // Merge statics that name the same location, keeping first-poll order.
         let mut merged: Vec<(Site, SiteStats)> = Vec::new();
         let mut by_site: HashMap<Site, usize> = HashMap::new();
@@ -323,11 +322,10 @@ impl<S> PollMeter<S> {
     }
 
     /// Clear all recorded statistics and start measuring again.
-    ///
-    /// # Panics
-    /// If the internal mutex was poisoned by a panic during a poll.
     pub fn reset(&self) {
-        *self.state.lock().expect("PollMeter mutex poisoned") = MeterState::new();
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        *state = MeterState::new();
+        self.state.clear_poison();
     }
 }
 
@@ -381,11 +379,19 @@ impl<S: Stop> Stop for PollMeter<S> {
 }
 
 impl<S> PollMeter<S> {
+    fn lock_state(&self) -> MutexGuard<'_, MeterState> {
+        self.state.lock().unwrap_or_else(|poisoned| {
+            let mut state = poisoned.into_inner();
+            // Poll totals, site totals and gap history are updated in place.
+            // Discard the interrupted recording so they agree again.
+            *state = MeterState::new();
+            self.state.clear_poison();
+            state
+        })
+    }
+
     fn record(&self, caller: Caller) {
-        self.state
-            .lock()
-            .expect("PollMeter mutex poisoned")
-            .record(caller, Instant::now());
+        self.lock_state().record(caller, Instant::now());
     }
 }
 
@@ -596,6 +602,27 @@ mod tests {
     }
 
     #[test]
+    fn shared_meter_restarts_after_an_interrupted_update() {
+        let meter = PollMeter::new(Unstoppable);
+        meter.check().unwrap();
+        let clone = meter.clone();
+        let result = std::panic::catch_unwind(|| {
+            let mut state = meter.lock_state();
+            state.calls += 1;
+            panic!("interrupt a poll update before recording its site");
+        });
+        assert!(result.is_err());
+        assert!(meter.state.is_poisoned());
+
+        clone.check().unwrap();
+        let report = meter.report();
+        assert_eq!(report.calls, 1);
+        assert_eq!(report.sites.len(), 1);
+        assert_eq!(report.sites[0].calls, 1);
+        assert!(!meter.state.is_poisoned());
+    }
+
+    #[test]
     fn records_should_stop_too() {
         let meter = PollMeter::new(Unstoppable);
         for _ in 0..7 {
@@ -659,7 +686,7 @@ mod tests {
         let start = Instant::now();
         let site = Location::caller();
         {
-            let mut state = meter.state.lock().unwrap();
+            let mut state = meter.state.lock().unwrap_or_else(PoisonError::into_inner);
             state.record(site, start); // first call: no gap
             state.record(site, start + Duration::from_millis(2));
             state.record(site, start + Duration::from_millis(57));
@@ -681,7 +708,7 @@ mod tests {
         let b = Location::caller();
         let mut now = Instant::now();
         {
-            let mut state = meter.state.lock().unwrap();
+            let mut state = meter.state.lock().unwrap_or_else(PoisonError::into_inner);
             for round in 0..10 {
                 state.record(a, now);
                 now += Duration::from_millis(if round == 4 { 60 } else { 1 });
