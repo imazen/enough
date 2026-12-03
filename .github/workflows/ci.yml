@@ -43,6 +43,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Resolve benchmark dependencies for Rust 1.85
+        if: matrix.rust == '1.85'
+        # zenbench 0.1.11 allows sha2 0.11.1 and later, which require Rust 1.88.
+        run: cargo update -p sha2 --precise 0.11.0
+
       - name: Test
         run: cargo test --workspace
 
