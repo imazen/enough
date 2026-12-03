@@ -6,14 +6,14 @@
 # impls omitted; re-export duplicates annotated `[also: path]`.
 # DO NOT EDIT BY HAND — commit regenerated changes with the code.
 #
-# files: almost-enough.txt 131 lines (supported surface) | almost-enough.features.txt 48 added (features: alloc,poll-meter,std) | almost-enough.internal.txt 1 lines (1 hidden + 0 excluded-feature)
+# files: almost-enough.txt 133 lines (supported surface) | almost-enough.features.txt 48 added (features: alloc,poll-meter,std) | almost-enough.internal.txt 1 lines (1 hidden + 0 excluded-feature)
 
 ## summary
 #
 #   pub modules                                 2
 #   pub types (struct/enum/trait/alias)        22
 #   pub consts/statics                          2
-#   inherent methods                           79
+#   inherent methods                           81
 #   re-exports                                  4
 #   trait roster entries (type × trait)        48
 #   conditional trait impls (verbatim)          1
@@ -21,10 +21,10 @@
 #   auto-trait exceptions                       9
 #
 # per-module pub lines:
-#   (root)                           85
+#   (root)                           87
 #   time                             24
 
-## items (105 lines)
+## items (107 lines)
 
 pub mod almost_enough
 pub use Never
@@ -33,6 +33,7 @@ pub use StopReason
 pub use Unstoppable
 pub mod time
 pub fn DebouncedTimeout<T>::checks_per_clock_read(&self) -> u32
+pub fn DebouncedTimeout<T>::clear_calibration(&self)
 pub fn DebouncedTimeout<T>::deadline(&self) -> std::time::Instant
 pub fn DebouncedTimeout<T>::inner(&self) -> &T
 pub fn DebouncedTimeout<T>::into_inner(self) -> T
@@ -69,6 +70,7 @@ pub fn ChildStopper::new() -> Self
 pub fn ChildStopper::with_parent<T: enough::Stop + 'static>(T) -> Self
 pub struct DebouncedTimeout<T> [also: time]
 pub fn DebouncedTimeout<T>::checks_per_clock_read(&self) -> u32
+pub fn DebouncedTimeout<T>::clear_calibration(&self)
 pub fn DebouncedTimeout<T>::deadline(&self) -> std::time::Instant
 pub fn DebouncedTimeout<T>::inner(&self) -> &T
 pub fn DebouncedTimeout<T>::into_inner(self) -> T
