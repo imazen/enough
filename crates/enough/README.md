@@ -85,14 +85,11 @@ one.
 
 ## Without the dependency
 
-If you'd rather not put `enough`'s types in your public API, a closure is the
-common currency: accept `impl Fn() -> bool`, and a caller holding a stop passes
-`|| stop.should_stop()`.
-[ZERO-DEP.md](https://github.com/imazen/enough/blob/main/ZERO-DEP.md) has two
-pieces to copy instead: a 25-line trait that closures implement, and a one-file
-handle that also keeps the `StopReason`. Both bridge to and from `enough` in one
-line. zune-jpeg ships the trait this way, polling it once every 1024 MCUs:
-[`cancel.rs`](https://github.com/etemesi254/zune-image/blob/52300d398488e907283786da5196e7f1797cfd81/crates/zune-jpeg/src/cancel.rs#L43).
+[ZERO-DEP.md](https://github.com/imazen/enough/blob/main/ZERO-DEP.md)
+shows how to borrow a cancellation check for one call using only `core`.
+The copyable trait accepts closures and preserves both cancellation and
+timeout reasons. The guide also covers storing a borrow, owning a shared
+handle and adapting checks to and from `enough`.
 
 ## Why a separate crate
 
